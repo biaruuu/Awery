@@ -24,6 +24,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.unit.dp
 import com.mrboomdev.awery.core.Awery
 import com.mrboomdev.awery.core.Platform
+import com.mrboomdev.awery.resources.ic_link
 import com.mrboomdev.awery.resources.Res
 import com.mrboomdev.awery.resources.about
 import com.mrboomdev.awery.resources.advanced
@@ -128,6 +129,15 @@ fun SettingsMainPage(
 					icon = painterResource(Res.drawable.ic_video_settings_outlined),
 					checked = current == SettingsPages.Player,
 					onClick = { onOpenPage(SettingsPages.Player) }
+				)
+			}
+
+			item("streaming") {
+				SettingsDefaults.itemClickable(
+					title = "Streaming sources",
+					icon = painterResource(Res.drawable.ic_link),
+					checked = current == SettingsPages.Streaming,
+					onClick = { onOpenPage(SettingsPages.Streaming) }
 				)
 			}
 

@@ -12,7 +12,10 @@ actual fun WebBrowser(
 ) {
 }
 
-actual class WebBrowserState actual constructor(initialUrl: String) {
+actual class WebBrowserState actual constructor(
+    initialUrl: String,
+    actual val headers: Map<String, String>
+) {
     private val _url = mutableStateOf(initialUrl)
     actual val url by _url
     

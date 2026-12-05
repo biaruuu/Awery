@@ -6,6 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.Color
 import com.mrboomdev.awery.core.Awery
 import com.mrboomdev.awery.data.settings.AwerySettings
+import com.mrboomdev.awery.data.settings.PRIMARY_COLOR_MONOCHROME
 import com.mrboomdev.awery.data.settings.collectAsState
 
 @Composable
@@ -38,6 +39,14 @@ actual fun aweryColorScheme(dark: Boolean): ColorScheme {
 	val primary by AwerySettings.primaryColor.collectAsState()
 	val amoled by AwerySettings.amoledTheme.collectAsState()
 	
+    if(primary == PRIMARY_COLOR_MONOCHROME) {
+        val isDark = dark || Awery.isTv
+        
+        return monochromeColorScheme(isDark).let {
+            if(isDark && (amoled || Awery.isTv)) it.toAmoledColorScheme() else it
+        }
+    }
+    
     if(primary >= 0L) {
         return seedColorScheme(seedColor = Color(primary)).let {
             if(amoled || Awery.isTv) it.toAmoledColorScheme() else it

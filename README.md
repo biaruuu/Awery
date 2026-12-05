@@ -59,6 +59,9 @@ Explore the powerful features that make Awery the ultimate anime app experience.
 </ul>
 </details>-->
 
+## Streaming sources
+Add your own streaming server to watch without extensions. See [docs/STREAMING.md](docs/STREAMING.md).
+
 ## Official Communities
 Join our communities to stay updated and contribute to the discussion:
 

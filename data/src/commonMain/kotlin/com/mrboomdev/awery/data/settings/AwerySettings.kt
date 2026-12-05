@@ -10,6 +10,12 @@ import kotlinx.coroutines.flow.Flow
 private const val EXTENSION_IS_ENABLED_PREFIX = "ext_enabled_"
 
 /**
+ * Value of [AwerySettings.primaryColor] which selects the monochrome palette.
+ * Non-negative values are seed colors, other negative values mean Material You.
+ */
+const val PRIMARY_COLOR_MONOCHROME = -2L
+
+/**
  * Application settings.
  */
 object AwerySettings {
@@ -31,8 +37,14 @@ object AwerySettings {
     val mediaHistory by setting(true)
     val hideBookmarks by setting(false)
     val hideBookmarksFromLists by setting(emptyList<String>())
-    val darkTheme by setting(DarkTheme.AUTO)
-    val primaryColor by setting(-1L)
+    val darkTheme by setting(DarkTheme.ON)
+    val primaryColor by setting(PRIMARY_COLOR_MONOCHROME)
+    
+    /**
+     * Base urls of the user's streaming servers (Anivexa API instances).
+     * Nothing is preconfigured; users add their own.
+     */
+    val streamingServers by setting(emptyList<String>())
     val amoledTheme by setting(false)
     val libraryStyle by setting(LibraryStyle.TABBED)
     val adultContent by setting(AdultContent.HIDE)

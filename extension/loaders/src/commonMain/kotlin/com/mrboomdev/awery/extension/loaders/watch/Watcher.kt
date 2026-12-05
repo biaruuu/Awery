@@ -12,7 +12,23 @@ sealed interface WatcherNode {
 
 	interface Variants: WatcherNode {
 		val children: List<WatcherNode>
+		
+		/** Children are already in the right order and none of them should be picked automatically */
+		val keepOrder: Boolean
+			get() = false
+		
 		suspend fun load()
+		
+		/** Called when the user opens this node */
+		fun loadIfNeeded() {}
+	}
+	
+	/**
+	 * A node whose videos belong to a single episode.
+	 * Not a [WatcherNode] subtype to keep `when` over nodes exhaustive.
+	 */
+	interface Episode {
+		val playerTitle: String
 	}
 
 	interface Video: WatcherNode {

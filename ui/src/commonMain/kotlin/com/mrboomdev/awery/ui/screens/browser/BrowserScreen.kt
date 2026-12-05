@@ -22,8 +22,8 @@ import org.jetbrains.compose.resources.painterResource
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun BrowserScreen(url: String) {
-    val state = rememberWebBrowserState(url)
+fun BrowserScreen(url: String, headers: Map<String, String> = emptyMap()) {
+    val state = rememberWebBrowserState(url, headers)
     val navigation = Navigation.current()
 
     RouteInfoEffect(

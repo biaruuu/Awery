@@ -1,6 +1,7 @@
 package com.mrboomdev.awery.ui.components
 
 import android.content.Context
+import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
@@ -13,23 +14,36 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
+import androidx.media3.common.MimeTypes
+import androidx.media3.common.text.Cue
+import androidx.media3.common.text.CueGroup
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.MediaSession
 import androidx.media3.ui.compose.PlayerSurface
 import androidx.media3.ui.compose.SURFACE_TYPE_SURFACE_VIEW
 import androidx.media3.ui.compose.modifiers.resizeWithContentScale
 import androidx.media3.ui.compose.state.rememberPresentationState
+import androidx.media3.ui.SubtitleView
+import com.mrboomdev.awery.core.Awery
+import com.mrboomdev.awery.extension.sdk.Video
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 
 @Composable
 actual fun MediaPlayer(
@@ -78,6 +92,15 @@ actual fun MediaPlayer(
                 surfaceType = SURFACE_TYPE_SURFACE_VIEW
             )
 
+            AndroidView(
+                modifier = Modifier.matchParentSize(),
+                factory = { SubtitleView(it).apply {
+                    setUserDefaultStyle()
+                    setUserDefaultTextSize()
+                }},
+                update = { it.setCues(state.cues) }
+            )
+
             if(presentationState.coverSurface) {
                 Box(Modifier.matchParentSize().background(Color.Black))
             }
@@ -91,12 +114,19 @@ actual class MediaPlayerState actual constructor(
     private val onError: (Exception) -> Unit
 ): Player.Listener {
     private val restoredState = mutableMapOf<String, Any?>()
-    internal var player by mutableStateOf<Player?>(null)
+    internal var player by mutableStateOf<ExoPlayer?>(null)
+    private var context: Context? = null
+    internal var cues by mutableStateOf<List<Cue>>(emptyList())
+        private set
     private var mediaSession: MediaSession? = null
     internal var didInit = false
 
-    private val _url = mutableStateOf<String?>(null)
-    actual val url by _url
+    private val _video = mutableStateOf<Video?>(null)
+    actual val video by _video
+    actual val url get() = video?.url
+
+    private val _selectedSubtitle = mutableStateOf(-1)
+    actual val selectedSubtitle by _selectedSubtitle
 
     private val _isLoading = mutableStateOf(false)
     actual val isLoading by _isLoading
@@ -122,6 +152,7 @@ actual class MediaPlayerState actual constructor(
     internal fun init(context: Context) {
         dispose()
         didInit = true
+        this.context = context.applicationContext
 
         player = ExoPlayer.Builder(context).apply {
             setHandleAudioBecomingNoisy(true)
@@ -135,7 +166,8 @@ actual class MediaPlayerState actual constructor(
         }
 
         if(restoredState.isNotEmpty()) {
-            setUrl(restoredState["url"] as String?)
+            setVideo((restoredState["video"] as String?)?.let { Json.decodeFromString<Video>(it) })
+            selectSubtitle(restoredState["subtitle"] as Int)
             seekTo(restoredState["position"] as Long)
 
             if(restoredState["isPaused"] as Boolean) {
@@ -149,15 +181,77 @@ actual class MediaPlayerState actual constructor(
         }
     }
 
-    actual fun setUrl(url: String?) {
-        _url.value = url
+    actual fun setUrl(url: String?) = setVideo(url?.let { Video(url = it) })
 
-        if(url == null) {
+    actual fun setVideo(video: Video?) {
+        _video.value = video
+        _selectedSubtitle.value = if(video?.subtitleTracks.isNullOrEmpty()) -1 else 0
+        cues = emptyList()
+
+        if(video == null) {
             player?.clearMediaItems()
         } else {
-            player!!.setMediaItem(MediaItem.fromUri(url))
-            player!!.prepare()
+            prepare(video)
         }
+    }
+
+    actual fun selectSubtitle(index: Int) {
+        val video = video ?: return
+        val player = player ?: return
+        val newIndex = if(index in video.subtitleTracks.indices) index else -1
+
+        if(newIndex == selectedSubtitle) return
+        _selectedSubtitle.value = newIndex
+        cues = emptyList()
+
+        val position = player.currentPosition
+        prepare(video)
+        player.seekTo(position)
+    }
+
+    private fun prepare(video: Video) {
+        val player = player!!
+
+        // Many servers refuse to serve videos without the right headers
+        val userAgent = video.headers.entries.firstOrNull {
+            it.key.equals("User-Agent", ignoreCase = true)
+        }
+
+        val httpFactory = DefaultHttpDataSource.Factory()
+            .setUserAgent(userAgent?.value ?: Awery.defaultUserAgent)
+            .setDefaultRequestProperties(video.headers.filterKeys { it != userAgent?.key })
+            .setAllowCrossProtocolRedirects(true)
+
+        val subtitles = listOfNotNull(video.subtitleTracks.getOrNull(selectedSubtitle)).map { track ->
+            MediaItem.SubtitleConfiguration.Builder(Uri.parse(track.url))
+                .setMimeType(track.mimeType ?: guessSubtitleMimeType(track.url))
+                .setLanguage(track.locale)
+                .setLabel(track.title)
+                .setSelectionFlags(C.SELECTION_FLAG_DEFAULT)
+                .build()
+        }
+
+        val mediaItem = MediaItem.Builder()
+            .setUri(video.url)
+            .setMimeType(video.mimeType)
+            .setSubtitleConfigurations(subtitles)
+            .build()
+
+        player.setMediaSource(DefaultMediaSourceFactory(DefaultDataSource.Factory(context!!, httpFactory))
+            .createMediaSource(mediaItem))
+
+        player.prepare()
+    }
+
+    private fun guessSubtitleMimeType(url: String) = when(url.substringBefore('?').substringAfterLast('.').lowercase()) {
+        "ass", "ssa" -> MimeTypes.TEXT_SSA
+        "srt" -> MimeTypes.APPLICATION_SUBRIP
+        "ttml" -> MimeTypes.APPLICATION_TTML
+        else -> MimeTypes.TEXT_VTT
+    }
+
+    override fun onCues(cueGroup: CueGroup) {
+        cues = cueGroup.cues
     }
 
     actual fun play() {
@@ -196,7 +290,8 @@ actual class MediaPlayerState actual constructor(
     }
 
     internal actual fun saveState(state: MutableMap<String, Any?>) {
-        state["url"] = _url.value
+        state["video"] = _video.value?.let { Json.encodeToString(it) }
+        state["subtitle"] = _selectedSubtitle.value
         state["position"] = _position.value
         state["isPaused"] = _isPaused.value
     }

@@ -5,6 +5,7 @@ import androidx.compose.runtime.saveable.mapSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
+import com.mrboomdev.awery.extension.sdk.Video
 
 @Composable
 expect fun MediaPlayer(
@@ -19,6 +20,9 @@ expect class MediaPlayerState internal constructor(
     onError: (Exception) -> Unit
 ) {
     val url: String?
+    val video: Video?
+    /** Index in [Video.subtitleTracks] or -1 if external subtitles are disabled */
+    val selectedSubtitle: Int
     val position: Long
     val bufferedPosition: Long
     val duration: Long
@@ -27,6 +31,8 @@ expect class MediaPlayerState internal constructor(
     val aspectRatio: Pair<Int, Int>
     val didRestoreState: Boolean
     fun setUrl(url: String?)
+    fun setVideo(video: Video?)
+    fun selectSubtitle(index: Int)
     fun seekTo(position: Long)
     fun pause()
     fun play()

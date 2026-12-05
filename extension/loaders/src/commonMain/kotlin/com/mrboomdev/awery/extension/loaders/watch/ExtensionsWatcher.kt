@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import com.mrboomdev.awery.data.settings.AwerySettings
+import com.mrboomdev.awery.extension.bundled.anilist.AnilistExtension
 import com.mrboomdev.awery.extension.loaders.Extensions
 import com.mrboomdev.awery.extension.loaders.Extensions.get
 import com.mrboomdev.awery.extension.sdk.Media
@@ -38,6 +39,15 @@ class ExtensionsWatcher(
 
 	override suspend fun load() {
 		_isLoading.value = true
+		_children.clear()
+		
+		// Streaming servers identify anime by AniList ids, so that we never have to guess by titles
+		if(ogExtension == AnilistExtension.ID && media.type == Media.Type.WATCHABLE
+				&& media.id.toIntOrNull() != null) {
+			_children += AwerySettings.streamingServers.value.map { server ->
+				StreamingServerWatcher(server, media.id, coroutineScope).apply { loadIfNeeded() }
+			}
+		}
 		
 		Extensions.getAll<WatchModule>(enabled = true).filter {
 			when(AwerySettings.adultContent.value) {

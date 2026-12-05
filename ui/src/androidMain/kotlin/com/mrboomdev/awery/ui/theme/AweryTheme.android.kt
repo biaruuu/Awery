@@ -4,6 +4,10 @@ import android.os.Build
 import androidx.annotation.RequiresApi
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
+import com.mrboomdev.awery.core.utils.toActivity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
@@ -11,6 +15,7 @@ import androidx.compose.ui.platform.LocalContext
 import com.google.android.material.color.DynamicColors
 import com.mrboomdev.awery.core.Awery
 import com.mrboomdev.awery.data.settings.AwerySettings
+import com.mrboomdev.awery.data.settings.PRIMARY_COLOR_MONOCHROME
 import com.mrboomdev.awery.data.settings.collectAsState
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -19,6 +24,14 @@ actual fun aweryColorScheme(dark: Boolean): ColorScheme {
 	val amoled by AwerySettings.amoledTheme.collectAsState()
 	val primary by AwerySettings.primaryColor.collectAsState()
     val context = LocalContext.current
+    
+    if(primary == PRIMARY_COLOR_MONOCHROME) {
+        val isDark = dark || Awery.isTv
+        
+        return monochromeColorScheme(isDark).let {
+            if(isDark && (amoled || Awery.isTv)) it.toAmoledColorScheme() else it
+        }
+    }
     
     if(primary >= 0L) {
         return seedColorScheme(seedColor = Color(primary)).let {
@@ -45,6 +58,18 @@ actual fun AweryTheme(
     darkTheme: Boolean,
     content: @Composable (() -> Unit)
 ) {
+    // The app theme may differ from the system one, so the system bar icons have to follow it
+    val view = LocalView.current
+    
+    SideEffect {
+        val window = view.context.toActivity()?.window ?: return@SideEffect
+        
+        WindowCompat.getInsetsController(window, view).apply {
+            isAppearanceLightStatusBars = !darkTheme
+            isAppearanceLightNavigationBars = !darkTheme
+        }
+    }
+    
     MaterialExpressiveTheme(
         typography = AweryTypography,
         colorScheme = aweryColorScheme(darkTheme)

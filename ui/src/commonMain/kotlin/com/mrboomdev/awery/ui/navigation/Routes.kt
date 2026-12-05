@@ -180,12 +180,13 @@ sealed interface Routes {
 
 	@Serializable
 	data class Browser(
-		val url: String
+		val url: String,
+		val headers: Map<String, String> = emptyMap()
 	): Routes {
 		@Composable
 		override fun Content(
 			contentPadding: PaddingValues
-		) = BrowserScreen(url)
+		) = BrowserScreen(url, headers)
 	}
 }
 

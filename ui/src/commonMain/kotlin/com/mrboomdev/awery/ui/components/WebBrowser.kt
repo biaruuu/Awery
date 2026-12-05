@@ -7,11 +7,12 @@ import androidx.compose.ui.Modifier
 
 @Composable
 fun rememberWebBrowserState(
-    initialUrl: String
+    initialUrl: String,
+    headers: Map<String, String> = emptyMap()
 ): WebBrowserState {
     return rememberSaveable(
         saver = WebBrowserState.Saver
-    ) { WebBrowserState(initialUrl) }
+    ) { WebBrowserState(initialUrl, headers) }
 }
 
 @Composable
@@ -20,8 +21,9 @@ expect fun WebBrowser(
     state: WebBrowserState
 )
 
-expect class WebBrowserState(initialUrl: String) {
+expect class WebBrowserState(initialUrl: String, headers: Map<String, String>) {
     val url: String
+    val headers: Map<String, String>
     val progress: Float
     fun loadUrl(url: String)
     fun reload()
@@ -33,12 +35,16 @@ val WebBrowserState.Companion.Saver
         save = {
             buildMap { 
                 put("url", it.url)
+                put("headers", it.headers.flatMap { (key, value) -> listOf(key, value) }.toTypedArray())
             }
         },
         
         restore = {
             WebBrowserState(
-                initialUrl = it["url"] as String
+                initialUrl = it["url"] as String,
+                headers = (it["headers"] as Array<*>).toList()
+                    .chunked(2)
+                    .associate { (key, value) -> key as String to value as String }
             )
         }
     )

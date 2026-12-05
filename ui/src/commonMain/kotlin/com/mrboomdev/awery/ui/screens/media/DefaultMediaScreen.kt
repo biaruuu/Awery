@@ -48,12 +48,16 @@ import com.mrboomdev.awery.core.utils.await
 import com.mrboomdev.awery.core.utils.collection.iterateIndexed
 import com.mrboomdev.awery.core.utils.launchTrying
 import com.mrboomdev.awery.core.utils.retryUntilSuccess
+import com.mrboomdev.awery.data.settings.AwerySettings
+import com.mrboomdev.awery.data.settings.collectAsState
+import com.mrboomdev.awery.extension.bundled.anilist.AnilistExtension
 import com.mrboomdev.awery.extension.loaders.Extensions
 import com.mrboomdev.awery.extension.loaders.Extensions.cachedModules
 import com.mrboomdev.awery.extension.loaders.Extensions.get
 import com.mrboomdev.awery.extension.loaders.getBanner
 import com.mrboomdev.awery.extension.loaders.getLargePoster
 import com.mrboomdev.awery.extension.loaders.getPoster
+import com.mrboomdev.awery.extension.loaders.watch.LazyWatcher
 import com.mrboomdev.awery.extension.loaders.watch.VariantWatcher
 import com.mrboomdev.awery.extension.loaders.watch.WatcherNode
 import com.mrboomdev.awery.extension.sdk.*
@@ -70,6 +74,7 @@ import com.mrboomdev.awery.ui.navigation.Routes
 import com.mrboomdev.awery.ui.components.*
 import com.mrboomdev.awery.ui.effects.BackEffect
 import com.mrboomdev.awery.ui.screens.GalleryScreen
+import com.mrboomdev.awery.ui.screens.settings.pages.SettingsPages
 import com.mrboomdev.awery.ui.theme.SeedAweryTheme
 import com.mrboomdev.awery.ui.utils.*
 import com.mrboomdev.navigation.core.ResultContract
@@ -870,14 +875,25 @@ internal fun ColumnScope.MediaScreenContent(
 						}
 					}.collectAsState(emptyList())
 					
-					if(!areExtensionsLoading && extensions.isEmpty()) {
+					val streamingServers by AwerySettings.streamingServers.collectAsState()
+					val canUseServers = extensionId == AnilistExtension.ID
+					
+					if(!areExtensionsLoading && extensions.isEmpty() && !(canUseServers && streamingServers.isNotEmpty())) {
 						InfoBox(
 							modifier = Modifier
 								.fillMaxSize()
 								.verticalScroll(rememberScrollState()),
-							title = "No extensions",
-							message = "You don't have any extensions installed that can provide videos! " +
-									"Playback isn't available."
+							title = "No streaming sources",
+							message = if(canUseServers || streamingServers.isEmpty()) {
+								"Add a streaming server to watch anime from the AniList catalog, " +
+										"or install an extension which can provide videos."
+							} else "Streaming servers work only with titles from the AniList catalog. " +
+									"Open this title from AniList.",
+							actions = {
+								action("Streaming sources") {
+									navigation.push(Routes.Settings(SettingsPages.Streaming))
+								}
+							}
 						)
 						
 						return@Column
@@ -948,6 +964,7 @@ internal fun ColumnScope.MediaScreenContent(
 											when(val node = node) {
 												is WatcherNode.Variants -> {
 													path += node
+													node.loadIfNeeded()
 													
 													if(node.isLoading || node.children.isEmpty()) return
 													
@@ -956,6 +973,8 @@ internal fun ColumnScope.MediaScreenContent(
 														return
 													}
 
+													if(node.keepOrder) return
+													
 													node.children.maxBy {
 														it.getSamenessRatio()
 													}.also { child ->
@@ -967,9 +986,20 @@ internal fun ColumnScope.MediaScreenContent(
 												}
 												
 												is WatcherNode.Video -> {
+													if(node.video.isWebPage) {
+														navigation.push(Routes.Browser(
+															url = node.video.url,
+															headers = node.video.headers
+														))
+														
+														return
+													}
+													
 													navigation.push(Routes.Player(
 														video = node.video,
-														title = path.mapNotNull {
+														title = path.filterIsInstance<WatcherNode.Episode>().lastOrNull()?.let {
+															"${media.title} · ${it.playerTitle}"
+														} ?: path.mapNotNull {
 															it as? VariantWatcher
 														}.lastOrNull {
 															it.variant.type == WatchVariant.Type.EPISODE
@@ -1026,7 +1056,7 @@ internal fun ColumnScope.MediaScreenContent(
 												)
 											}
 											
-											node is WatcherNode.Variants -> {
+											node is WatcherNode.Variants && !(node is LazyWatcher && !node.didLoad) -> {
 												Text(
 													color = MaterialTheme.colorScheme.secondary,
 													text = node.children.size.toString()
@@ -1044,8 +1074,13 @@ internal fun ColumnScope.MediaScreenContent(
 							items(
 								key = { it.id },
 								items = retryUntilSuccess { 
+									if(route.keepOrder) {
+										return@retryUntilSuccess route.children.toList()
+									}
+									
 									route.children
-										.filter { it.error == null && !it.isLoading }
+										// Lazy nodes show their state by themselves, so they never move around
+										.filter { it is LazyWatcher || (it.error == null && !it.isLoading) }
 										.sortedByDescending { watcher ->
 											(watcher as? VariantWatcher)?.variant?.number?.also { 
 												return@sortedByDescending it
@@ -1057,7 +1092,7 @@ internal fun ColumnScope.MediaScreenContent(
 							) { Item(it) }
 							
 							if(route.isLoading || retryUntilSuccess { 
-								route.children.count { it.isLoading } != 0
+								route.children.count { it.isLoading && it !is LazyWatcher } != 0
 							}) {
 								singleItem("loading") {
 									LoadingIndicator(
@@ -1073,8 +1108,12 @@ internal fun ColumnScope.MediaScreenContent(
 							items(
 								key = { it.id },
 								items = retryUntilSuccess {
+									if(route.keepOrder) {
+										return@retryUntilSuccess emptyList()
+									}
+									
 									route.children
-										.filter { it.error != null }
+										.filter { it.error != null && it !is LazyWatcher }
 										.sortedBy { it.title }
 								}
 							) { Item(it) }

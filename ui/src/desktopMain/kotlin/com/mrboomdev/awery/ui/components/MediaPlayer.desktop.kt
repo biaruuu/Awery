@@ -3,6 +3,7 @@ package com.mrboomdev.awery.ui.components
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
+import com.mrboomdev.awery.extension.sdk.Video
 
 @Composable
 actual fun MediaPlayer(
@@ -35,6 +36,18 @@ actual class MediaPlayerState actual constructor(
     }
 
     actual fun setUrl(url: String?) {
+    }
+
+    actual val video: Video?
+        get() = null
+
+    actual val selectedSubtitle: Int
+        get() = -1
+
+    actual fun setVideo(video: Video?) {
+    }
+
+    actual fun selectSubtitle(index: Int) {
     }
 
     actual fun seekTo(position: Long) {

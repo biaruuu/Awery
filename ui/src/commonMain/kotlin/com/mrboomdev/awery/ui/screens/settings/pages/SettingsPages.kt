@@ -128,6 +128,21 @@ sealed interface SettingsPages {
 	}
 
 	@Serializable
+	data object Streaming: SettingsPages {
+		@Composable
+		override fun Content(
+			modifier: Modifier,
+			windowInsets: WindowInsets,
+			onOpenPage: (SettingsPages) -> Unit,
+			onBack: (() -> Unit)?
+		) = SettingsStreamingPage(
+			modifier = modifier,
+			windowInsets = windowInsets,
+			onBack = onBack
+		)
+	}
+
+	@Serializable
 	data object Extensions: SettingsPages {
 		@Composable
 		override fun Content(

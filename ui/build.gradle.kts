@@ -41,6 +41,7 @@ kotlin {
             implementation(projects.resources)
             implementation(projects.extension.sdk)
             implementation(projects.extension.loaders)
+            implementation(projects.extension.bundled)
 
             // Kotlin
             implementation(libs.kotlin.reflect)

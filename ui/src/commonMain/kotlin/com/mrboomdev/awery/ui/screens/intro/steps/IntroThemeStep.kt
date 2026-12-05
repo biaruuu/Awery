@@ -12,6 +12,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.mrboomdev.awery.core.Awery
 import com.mrboomdev.awery.data.settings.AwerySettings
+import com.mrboomdev.awery.data.settings.PRIMARY_COLOR_MONOCHROME
 import com.mrboomdev.awery.data.settings.collectAsState
 import com.mrboomdev.awery.resources.*
 import com.mrboomdev.awery.ui.screens.intro.IntroDefaults
@@ -20,6 +21,7 @@ import com.mrboomdev.awery.ui.screens.settings.itemSetting
 import com.mrboomdev.awery.ui.theme.isDarkTheme
 import com.mrboomdev.awery.ui.theme.isMaterialYouAvailable
 import com.mrboomdev.awery.ui.theme.materialYouColorScheme
+import com.mrboomdev.awery.ui.theme.monochromeColorScheme
 import com.mrboomdev.awery.ui.theme.seedColorScheme
 import com.mrboomdev.awery.ui.utils.end
 import com.mrboomdev.awery.ui.utils.start
@@ -76,6 +78,7 @@ data object IntroThemeStep: IntroStep {
                 val materialYou = -0x100000000
 
                 for(primaryColor in listOfNotNull(
+                    PRIMARY_COLOR_MONOCHROME,
                     // All stolen from Dartotsu.
                     // Copying every single one property would be pain in as to maintain,
                     // so instead we do just generate a whole palette based of a primary color.
@@ -90,9 +93,11 @@ data object IntroThemeStep: IntroStep {
                     0xFFC0000A, // Red
                     0xFFFF007F // Saikou
                 )) {
-                    val scheme = if(primaryColor == materialYou) {
-                        materialYouColorScheme()
-                    } else seedColorScheme(Color(primaryColor))
+                    val scheme = when(primaryColor) {
+                        PRIMARY_COLOR_MONOCHROME -> monochromeColorScheme(isDarkTheme())
+                        materialYou -> materialYouColorScheme()
+                        else -> seedColorScheme(Color(primaryColor))
+                    }
 
                     Card(
                         modifier = Modifier.size(48.dp),
@@ -109,7 +114,7 @@ data object IntroThemeStep: IntroStep {
                         }
                     ) {
                         if(AwerySettings.primaryColor.collectAsState().value.let {
-                            it == primaryColor || (primaryColor == materialYou && it < 0L)
+                            it == primaryColor || (primaryColor == materialYou && it < 0L && it != PRIMARY_COLOR_MONOCHROME)
                         }) {
                             Icon(
                                 modifier = Modifier

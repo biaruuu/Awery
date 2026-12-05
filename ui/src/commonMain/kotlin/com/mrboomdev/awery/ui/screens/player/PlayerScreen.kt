@@ -198,7 +198,7 @@ fun PlayerScreen(
 
                         IconButton(
                             padding = 10.dp,
-                            onClick = { dialogs += SubtitlesDialog { dialogs -= it } },
+                            onClick = { dialogs += SubtitlesDialog(viewModel.player) { dialogs -= it } },
                             painter = painterResource(Res.drawable.ic_subtitles_outlined),
                             contentDescription = null
                         )
@@ -505,7 +505,7 @@ class PlayerScreenViewModel(
             onError = {
                 //TODO: Suggest to try again
                 Log.e("PlayerScreen", "Error occurred during playback!", it)
-                toaster.toast("Error occurred during playback!")
+                toaster.toast("Playback failed! Try another source.")
                 navigation.pop()
             }
         )
@@ -521,7 +521,7 @@ class PlayerScreenViewModel(
         initPlayer(player)
 
         if(!player.didRestoreState) {
-            player.setUrl(destination.video.url)
+            player.setVideo(destination.video)
             player.play()
         }
     }

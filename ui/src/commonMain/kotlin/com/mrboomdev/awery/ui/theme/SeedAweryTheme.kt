@@ -15,6 +15,7 @@ import com.materialkolor.PaletteStyle
 import com.materialkolor.dynamiccolor.ColorSpec
 import com.materialkolor.rememberDynamicMaterialThemeState
 import com.mrboomdev.awery.data.settings.AwerySettings
+import com.mrboomdev.awery.data.settings.PRIMARY_COLOR_MONOCHROME
 import com.mrboomdev.awery.data.settings.collectAsState
 
 @Composable
@@ -53,7 +54,14 @@ internal fun SeedAweryThemeImpl(
         return animateColorAsState(this, animationSpec).value
     }
 
-    val colorScheme = seedColorScheme(seedColor).let { colorScheme ->
+    val primaryColor = AwerySettings.primaryColor.collectAsState().value
+    
+    // Monochrome palette must not be tinted by the colors of posters
+    val baseScheme = if(primaryColor == PRIMARY_COLOR_MONOCHROME) {
+        monochromeColorScheme(isDarkTheme())
+    } else seedColorScheme(seedColor)
+
+    val colorScheme = baseScheme.let { colorScheme ->
         // Their amoled is not so black as we want so we do apply our own effects
         if(isDarkTheme() && AwerySettings.amoledTheme.collectAsState().value) {
             colorScheme.toAmoledColorScheme()

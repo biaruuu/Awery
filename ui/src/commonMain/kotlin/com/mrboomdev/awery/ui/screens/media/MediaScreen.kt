@@ -12,6 +12,7 @@ import com.mrboomdev.awery.core.utils.Log
 import com.mrboomdev.awery.core.utils.launchTryingSupervise
 import com.mrboomdev.awery.data.database.database
 import com.mrboomdev.awery.data.database.entity.toDBMedia
+import com.mrboomdev.awery.data.settings.AwerySettings
 import com.mrboomdev.awery.extension.loaders.Extensions
 import com.mrboomdev.awery.extension.loaders.Extensions.get
 import com.mrboomdev.awery.extension.loaders.watch.ExtensionsWatcher
@@ -30,6 +31,7 @@ import io.github.vinceglb.filekit.resolve
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.Serializable
@@ -143,6 +145,12 @@ class MediaScreenViewModel(
     val media = _media.asStateFlow()
     
     init {
+        viewModelScope.launch(Dispatchers.Default) {
+            AwerySettings.streamingServers.stateFlow.drop(1).collect {
+                loadEpisodes()
+            }
+        }
+        
         viewModelScope.launchTryingSupervise(Dispatchers.Default, onCatch = {
 			viewModelScope.launch {
 				_isUpdatingMedia.emit(false)
